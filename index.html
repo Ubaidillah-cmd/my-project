@@ -1,0 +1,2335 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevVault — Project Storage Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ============================================================
+   DEVVAULT — PROJECT STORAGE MANAGER
+   Modern Developer Workspace 2026
+   ============================================================ */
+
+:root {
+  --bg-void: #05050a;
+  --bg-deep: #080810;
+  --bg-surface: #0d0d1a;
+  --bg-elevated: #111122;
+  --bg-card: #12121f;
+  --bg-hover: #1a1a2e;
+  --bg-glass: rgba(13,13,26,0.7);
+
+  --neon-blue: #00d4ff;
+  --neon-cyan: #00ffea;
+  --neon-purple: #a855f7;
+  --neon-violet: #7c3aed;
+  --accent-pink: #f472b6;
+
+  --border-subtle: rgba(255,255,255,0.04);
+  --border-dim: rgba(255,255,255,0.08);
+  --border-glow: rgba(0,212,255,0.3);
+  --border-active: rgba(0,212,255,0.6);
+
+  --text-primary: #f0f0ff;
+  --text-secondary: #8888aa;
+  --text-muted: #444466;
+
+  --font-display: 'Syne', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --sidebar-w: 240px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --glow-blue: 0 0 20px rgba(0,212,255,0.15), 0 0 60px rgba(0,212,255,0.05);
+  --glow-purple: 0 0 20px rgba(168,85,247,0.15);
+  --shadow-card: 0 4px 24px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: 14px; scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-mono);
+  background: var(--bg-void);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.2); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,212,255,0.4); }
+
+/* ── LOADING SCREEN ── */
+#loading-screen {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg-void);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 24px;
+}
+.loading-logo {
+  font-family: var(--font-display);
+  font-size: 2.5rem; font-weight: 800;
+  letter-spacing: -1px;
+  background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.loading-bar-wrap {
+  width: 200px; height: 2px;
+  background: var(--bg-elevated); border-radius: 4px; overflow: hidden;
+}
+.loading-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple));
+  border-radius: 4px;
+  animation: loadBar 1.8s ease-in-out forwards;
+}
+@keyframes loadBar { from { width: 0 } to { width: 100% } }
+.loading-text {
+  color: var(--text-muted); font-size: 0.75rem; letter-spacing: 3px; text-transform: uppercase;
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:1} }
+
+/* ── PARTICLES BG ── */
+#particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.particle {
+  position: absolute; border-radius: 50%;
+  background: var(--neon-blue); opacity: 0.08;
+  animation: float linear infinite;
+}
+@keyframes float {
+  0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+  10% { opacity: 0.08; }
+  90% { opacity: 0.08; }
+  100% { transform: translateY(-100px) translateX(var(--dx)); opacity: 0; }
+}
+
+/* ── GRID NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.015) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ── LAYOUT ── */
+#app { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+
+/* ── SIDEBAR ── */
+#sidebar {
+  width: var(--sidebar-w); min-height: 100vh;
+  background: var(--bg-glass);
+  backdrop-filter: blur(20px);
+  border-right: 1px solid var(--border-subtle);
+  display: flex; flex-direction: column;
+  position: fixed; left: 0; top: 0; bottom: 0; z-index: 100;
+  transition: width 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+#sidebar.collapsed { width: 60px; }
+
+.sidebar-header {
+  padding: 20px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex; align-items: center; gap: 12px;
+  flex-shrink: 0;
+}
+.logo-icon {
+  width: 32px; height: 32px; border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: #000; font-weight: 700; flex-shrink: 0;
+}
+.logo-text {
+  font-family: var(--font-display); font-size: 1.1rem; font-weight: 800;
+  letter-spacing: -0.5px;
+  background: linear-gradient(90deg, #fff, var(--neon-blue));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  white-space: nowrap; overflow: hidden;
+  transition: opacity 0.2s;
+}
+#sidebar.collapsed .logo-text { opacity: 0; width: 0; }
+
+.sidebar-toggle {
+  margin-left: auto; cursor: pointer; color: var(--text-muted);
+  transition: color 0.2s; font-size: 16px; flex-shrink: 0;
+  background: none; border: none; padding: 4px;
+}
+.sidebar-toggle:hover { color: var(--neon-blue); }
+
+.sidebar-section { padding: 8px 0; flex: 1; overflow-y: auto; overflow-x: hidden; }
+
+.sidebar-label {
+  padding: 4px 16px 4px;
+  font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text-muted); white-space: nowrap; overflow: hidden;
+  transition: opacity 0.2s;
+}
+#sidebar.collapsed .sidebar-label { opacity: 0; height: 0; padding: 0; }
+
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 16px; cursor: pointer;
+  color: var(--text-secondary);
+  border-radius: 0;
+  position: relative; overflow: hidden;
+  transition: all 0.2s;
+  border: none; background: none; width: 100%;
+  text-align: left; white-space: nowrap;
+  font-family: var(--font-mono); font-size: 0.82rem;
+}
+.nav-item::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(0,212,255,0.08), transparent);
+  opacity: 0; transition: opacity 0.2s;
+}
+.nav-item:hover { color: var(--text-primary); }
+.nav-item:hover::before { opacity: 1; }
+.nav-item.active {
+  color: var(--neon-blue);
+  background: linear-gradient(90deg, rgba(0,212,255,0.1), transparent);
+}
+.nav-item.active::after {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 2px; background: var(--neon-blue);
+  box-shadow: 0 0 8px var(--neon-blue);
+}
+.nav-item i { font-size: 15px; width: 16px; flex-shrink: 0; }
+.nav-item span { flex: 1; transition: opacity 0.2s; }
+.nav-badge {
+  background: rgba(0,212,255,0.15); color: var(--neon-blue);
+  border: 1px solid rgba(0,212,255,0.2);
+  font-size: 0.65rem; padding: 1px 6px; border-radius: 99px;
+  font-family: var(--font-mono); flex-shrink: 0;
+}
+#sidebar.collapsed .nav-item span,
+#sidebar.collapsed .nav-badge,
+#sidebar.collapsed .sidebar-label { opacity: 0; pointer-events: none; }
+
+.sidebar-footer {
+  padding: 12px 16px; border-top: 1px solid var(--border-subtle);
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+}
+.avatar {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--neon-purple), var(--accent-pink));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #fff;
+}
+.user-info { overflow: hidden; transition: opacity 0.2s; }
+.user-name { font-size: 0.8rem; font-weight: 600; color: var(--text-primary); }
+.user-sub { font-size: 0.68rem; color: var(--text-muted); }
+#sidebar.collapsed .user-info { opacity: 0; }
+
+/* ── MAIN CONTENT ── */
+#main {
+  margin-left: var(--sidebar-w);
+  flex: 1; display: flex; flex-direction: column;
+  min-height: 100vh;
+  transition: margin-left 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+#main.sidebar-collapsed { margin-left: 60px; }
+
+/* ── TOPBAR ── */
+#topbar {
+  height: 60px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 24px; position: sticky; top: 0; z-index: 50;
+  transition: box-shadow 0.3s;
+}
+#topbar.scrolled { box-shadow: 0 4px 30px rgba(0,0,0,0.5); }
+
+.page-title {
+  font-family: var(--font-display); font-size: 1rem; font-weight: 700;
+  color: var(--text-primary); letter-spacing: -0.3px;
+}
+
+.search-wrap {
+  flex: 1; max-width: 360px; margin-left: 8px;
+  position: relative;
+}
+.search-wrap i {
+  position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+  color: var(--text-muted); font-size: 13px; pointer-events: none;
+}
+#search-input {
+  width: 100%; background: var(--bg-elevated);
+  border: 1px solid var(--border-dim); border-radius: var(--radius-md);
+  padding: 7px 12px 7px 34px;
+  color: var(--text-primary); font-family: var(--font-mono); font-size: 0.8rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  outline: none;
+}
+#search-input::placeholder { color: var(--text-muted); }
+#search-input:focus {
+  border-color: var(--border-glow);
+  box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+}
+
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+.icon-btn {
+  width: 34px; height: 34px; border-radius: var(--radius-sm);
+  background: var(--bg-elevated); border: 1px solid var(--border-dim);
+  color: var(--text-secondary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; transition: all 0.2s; position: relative;
+}
+.icon-btn:hover {
+  color: var(--neon-blue); border-color: var(--border-glow);
+  box-shadow: var(--glow-blue);
+}
+.notif-dot {
+  position: absolute; top: 6px; right: 6px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent-pink);
+  box-shadow: 0 0 6px var(--accent-pink);
+}
+
+#live-clock {
+  font-family: var(--font-mono); font-size: 0.75rem;
+  color: var(--text-muted); letter-spacing: 1px;
+  padding: 0 8px; white-space: nowrap;
+}
+
+.theme-toggle { cursor: pointer; }
+
+/* ── CONTENT AREA ── */
+#content { flex: 1; padding: 28px 28px; max-width: 1400px; width: 100%; }
+
+/* ── SECTION MANAGEMENT ── */
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── SECTION HEADER ── */
+.section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+}
+.section-title {
+  font-family: var(--font-display); font-size: 1.4rem; font-weight: 700;
+  color: var(--text-primary); letter-spacing: -0.5px;
+}
+.section-title span { color: var(--neon-blue); }
+
+/* ── STAT CARDS ── */
+.stats-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px; margin-bottom: 28px;
+}
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg); padding: 20px;
+  position: relative; overflow: hidden;
+  cursor: default;
+  transition: border-color 0.3s, box-shadow 0.3s, transform 0.2s;
+}
+.stat-card::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, var(--card-glow, rgba(0,212,255,0.03)), transparent 60%);
+  pointer-events: none;
+}
+.stat-card:hover {
+  border-color: var(--card-border, rgba(0,212,255,0.2));
+  box-shadow: var(--glow-blue);
+  transform: translateY(-2px);
+}
+.stat-icon {
+  width: 38px; height: 38px; border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; margin-bottom: 14px;
+}
+.stat-value {
+  font-family: var(--font-display); font-size: 1.9rem; font-weight: 800;
+  line-height: 1; margin-bottom: 4px;
+}
+.stat-label { font-size: 0.72rem; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; }
+.stat-change { font-size: 0.7rem; color: #4ade80; margin-top: 6px; }
+
+/* ── BUTTONS ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 16px; border-radius: var(--radius-md);
+  font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500;
+  cursor: pointer; transition: all 0.2s; border: none; letter-spacing: 0.3px;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--neon-blue), var(--neon-violet));
+  color: #000; box-shadow: 0 4px 15px rgba(0,212,255,0.3);
+}
+.btn-primary:hover { box-shadow: 0 6px 20px rgba(0,212,255,0.4); transform: translateY(-1px); }
+.btn-ghost {
+  background: var(--bg-elevated); color: var(--text-secondary);
+  border: 1px solid var(--border-dim);
+}
+.btn-ghost:hover { color: var(--neon-blue); border-color: var(--border-glow); }
+.btn-danger {
+  background: rgba(239,68,68,0.1); color: #f87171;
+  border: 1px solid rgba(239,68,68,0.2);
+}
+.btn-danger:hover { background: rgba(239,68,68,0.2); }
+.btn-sm { padding: 5px 11px; font-size: 0.75rem; }
+.btn-icon { padding: 8px; }
+
+/* ── PROJECT GRID ── */
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.project-card {
+  background: var(--bg-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg); overflow: hidden;
+  transition: all 0.25s; cursor: pointer; position: relative;
+}
+.project-card:hover {
+  border-color: rgba(0,212,255,0.25);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.4), 0 0 0 1px rgba(0,212,255,0.05);
+  transform: translateY(-3px);
+}
+.project-card-thumb {
+  height: 130px; position: relative; overflow: hidden;
+  background: var(--bg-elevated);
+  display: flex; align-items: center; justify-content: center;
+}
+.project-card-thumb-icon {
+  font-size: 2.5rem; opacity: 0.2;
+}
+.project-card-thumb-gradient {
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, var(--thumb-a, #00d4ff22), var(--thumb-b, #a855f722));
+}
+.project-card-body { padding: 14px 16px; }
+.project-card-name {
+  font-family: var(--font-display); font-size: 0.92rem; font-weight: 700;
+  color: var(--text-primary); margin-bottom: 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.project-card-meta {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.7rem; color: var(--text-muted);
+}
+.project-card-footer {
+  padding: 10px 16px; border-top: 1px solid var(--border-subtle);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px;
+}
+.cat-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 99px; font-size: 0.65rem;
+  font-family: var(--font-mono); letter-spacing: 0.5px; white-space: nowrap;
+}
+.project-actions { display: flex; gap: 4px; }
+.project-actions button {
+  width: 26px; height: 26px; border-radius: 6px;
+  background: var(--bg-elevated); border: 1px solid var(--border-dim);
+  color: var(--text-muted); cursor: pointer; font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+.project-actions button:hover { color: var(--neon-blue); border-color: var(--border-glow); }
+.project-actions button.fav-btn.active { color: var(--accent-pink); border-color: rgba(244,114,182,0.3); }
+
+/* ── UPLOAD ZONE ── */
+.upload-zone {
+  border: 2px dashed var(--border-dim);
+  border-radius: var(--radius-xl);
+  padding: 60px 40px; text-align: center;
+  transition: all 0.25s; cursor: pointer; margin-bottom: 24px;
+  background: var(--bg-card);
+  position: relative; overflow: hidden;
+}
+.upload-zone::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0,212,255,0.03) 0%, transparent 70%);
+  pointer-events: none;
+}
+.upload-zone.dragover {
+  border-color: var(--neon-blue);
+  background: rgba(0,212,255,0.04);
+  box-shadow: inset 0 0 40px rgba(0,212,255,0.06);
+}
+.upload-icon {
+  font-size: 3rem; color: var(--neon-blue); opacity: 0.6; margin-bottom: 16px;
+}
+.upload-title {
+  font-family: var(--font-display); font-size: 1.2rem; font-weight: 700;
+  margin-bottom: 8px;
+}
+.upload-subtitle { color: var(--text-muted); font-size: 0.8rem; line-height: 1.7; }
+.upload-formats {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+  margin-top: 16px;
+}
+.fmt-badge {
+  padding: 3px 8px; background: var(--bg-elevated);
+  border: 1px solid var(--border-dim); border-radius: 4px;
+  font-size: 0.68rem; color: var(--text-muted); font-family: var(--font-mono);
+}
+
+.upload-form-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 16px; margin-bottom: 16px;
+}
+@media(max-width:600px) { .upload-form-grid { grid-template-columns: 1fr; } }
+
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: 0.72rem; color: var(--text-secondary); letter-spacing: 0.5px; }
+.form-input, .form-select, .form-textarea {
+  background: var(--bg-elevated); border: 1px solid var(--border-dim);
+  border-radius: var(--radius-md); padding: 8px 12px;
+  color: var(--text-primary); font-family: var(--font-mono); font-size: 0.82rem;
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+  -webkit-appearance: none;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: var(--border-glow);
+  box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+}
+.form-select { cursor: pointer; }
+.form-textarea { resize: vertical; min-height: 80px; }
+
+/* ── FILE LIST ── */
+.file-list { display: flex; flex-direction: column; gap: 8px; }
+.file-item {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); padding: 10px 14px;
+  transition: border-color 0.2s;
+}
+.file-item:hover { border-color: var(--border-dim); }
+.file-icon { font-size: 18px; flex-shrink: 0; }
+.file-info { flex: 1; min-width: 0; }
+.file-name {
+  font-size: 0.82rem; color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.file-meta { font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; }
+.file-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.file-actions button {
+  width: 26px; height: 26px; border-radius: 5px;
+  background: none; border: 1px solid var(--border-dim);
+  color: var(--text-muted); cursor: pointer; font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s; font-family: var(--font-mono);
+}
+.file-actions button:hover { color: var(--neon-blue); border-color: var(--border-glow); }
+.file-actions button.del:hover { color: #f87171; border-color: rgba(248,113,113,0.3); }
+
+/* ── PROGRESS BAR ── */
+.progress-wrap { margin: 8px 0; }
+.progress-label { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px; }
+.progress-bar-bg { height: 4px; background: var(--bg-elevated); border-radius: 4px; overflow: hidden; }
+.progress-bar-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple));
+  transition: width 0.3s ease;
+  box-shadow: 0 0 6px rgba(0,212,255,0.4);
+}
+
+/* ── CHARTS AREA ── */
+.charts-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 16px; margin-bottom: 28px;
+}
+@media(max-width:900px) { .charts-grid { grid-template-columns: 1fr; } }
+.chart-card {
+  background: var(--bg-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg); padding: 20px; height: 260px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.chart-title {
+  font-family: var(--font-display); font-size: 0.85rem; font-weight: 600;
+  color: var(--text-secondary); letter-spacing: 0.5px;
+}
+.chart-canvas-wrap { flex: 1; position: relative; min-height: 0; }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 999;
+  background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--bg-elevated); border: 1px solid var(--border-dim);
+  border-radius: var(--radius-xl); padding: 28px; width: 100%; max-width: 640px;
+  max-height: 85vh; overflow-y: auto;
+  transform: scale(0.95) translateY(10px);
+  transition: transform 0.25s;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,212,255,0.05);
+}
+.modal-overlay.open .modal { transform: scale(1) translateY(0); }
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 20px;
+}
+.modal-title {
+  font-family: var(--font-display); font-size: 1.1rem; font-weight: 700;
+}
+.modal-close {
+  width: 30px; height: 30px; border-radius: 6px;
+  background: var(--bg-card); border: 1px solid var(--border-dim);
+  color: var(--text-secondary); cursor: pointer; font-size: 12px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.modal-close:hover { color: #f87171; border-color: rgba(248,113,113,0.3); }
+
+/* ── PREVIEW MODAL ── */
+.preview-tabs {
+  display: flex; gap: 4px; margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle); padding-bottom: 0;
+}
+.preview-tab {
+  padding: 6px 14px; font-size: 0.78rem; cursor: pointer;
+  color: var(--text-muted); border-radius: 6px 6px 0 0;
+  background: none; border: none; font-family: var(--font-mono);
+  border-bottom: 2px solid transparent; transition: all 0.2s;
+}
+.preview-tab.active { color: var(--neon-blue); border-bottom-color: var(--neon-blue); }
+.preview-tab:hover:not(.active) { color: var(--text-secondary); }
+.preview-content { min-height: 200px; }
+.preview-code-area {
+  background: var(--bg-deep); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); overflow: auto; max-height: 400px;
+}
+.preview-code-area pre { margin: 0; }
+.preview-img { max-width: 100%; border-radius: var(--radius-md); display: block; margin: 0 auto; }
+.preview-video { width: 100%; border-radius: var(--radius-md); }
+
+/* ── CATEGORIES ── */
+.categories-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+}
+.category-card {
+  background: var(--bg-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg); padding: 20px 16px; cursor: pointer;
+  transition: all 0.25s; text-align: center; position: relative; overflow: hidden;
+}
+.category-card::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, var(--cat-a, rgba(0,212,255,0.05)), transparent 60%);
+  opacity: 0; transition: opacity 0.25s;
+}
+.category-card:hover { transform: translateY(-3px); border-color: var(--cat-border, rgba(0,212,255,0.2)); }
+.category-card:hover::before { opacity: 1; }
+.cat-icon { font-size: 2rem; margin-bottom: 10px; }
+.cat-name {
+  font-family: var(--font-display); font-size: 0.88rem; font-weight: 700;
+  margin-bottom: 4px;
+}
+.cat-count { font-size: 0.7rem; color: var(--text-muted); }
+
+/* ── RECENT / FAVORITES ── */
+.recent-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.recent-card {
+  background: var(--bg-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); padding: 14px; cursor: pointer;
+  transition: all 0.2s;
+  display: flex; gap: 12px; align-items: center;
+}
+.recent-card:hover { border-color: rgba(0,212,255,0.2); transform: translateX(3px); }
+.recent-icon {
+  width: 38px; height: 38px; border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+.recent-info { min-width: 0; }
+.recent-name {
+  font-size: 0.82rem; font-weight: 600; color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+.recent-meta { font-size: 0.68rem; color: var(--text-muted); }
+
+/* ── SETTINGS ── */
+.settings-section {
+  background: var(--bg-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg); padding: 24px; margin-bottom: 16px;
+}
+.settings-section-title {
+  font-family: var(--font-display); font-size: 0.88rem; font-weight: 700;
+  color: var(--text-secondary); margin-bottom: 16px; letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.settings-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 0; border-bottom: 1px solid var(--border-subtle);
+  gap: 12px;
+}
+.settings-row:last-child { border-bottom: none; }
+.settings-row-label { font-size: 0.85rem; color: var(--text-primary); }
+.settings-row-desc { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+.toggle-switch {
+  position: relative; width: 40px; height: 22px; cursor: pointer;
+}
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute; inset: 0; background: var(--bg-elevated);
+  border: 1px solid var(--border-dim); border-radius: 99px; transition: 0.3s;
+}
+.toggle-slider::after {
+  content: ''; position: absolute; left: 3px; top: 3px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--text-muted); transition: 0.3s;
+}
+.toggle-switch input:checked + .toggle-slider { background: rgba(0,212,255,0.2); border-color: rgba(0,212,255,0.4); }
+.toggle-switch input:checked + .toggle-slider::after { transform: translateX(18px); background: var(--neon-blue); box-shadow: 0 0 6px var(--neon-blue); }
+
+/* ── STORAGE INDICATOR ── */
+.storage-bar-wrap {
+  background: var(--bg-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg); padding: 20px; margin-bottom: 20px;
+}
+.storage-bar-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.storage-title { font-size: 0.8rem; color: var(--text-secondary); }
+.storage-used { font-family: var(--font-mono); font-size: 0.78rem; color: var(--neon-blue); }
+.storage-track { height: 6px; background: var(--bg-elevated); border-radius: 4px; overflow: hidden; }
+.storage-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple));
+  box-shadow: 0 0 8px rgba(0,212,255,0.3);
+  transition: width 0.5s ease;
+}
+
+/* ── TOAST ── */
+#toast-container {
+  position: fixed; bottom: 24px; right: 24px; z-index: 9000;
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.toast {
+  background: var(--bg-elevated); border: 1px solid var(--border-dim);
+  border-radius: var(--radius-md); padding: 10px 16px;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 0.8rem; min-width: 220px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  animation: slideIn 0.3s ease;
+  pointer-events: all;
+}
+.toast.success { border-color: rgba(74,222,128,0.3); }
+.toast.error { border-color: rgba(248,113,113,0.3); }
+.toast.info { border-color: rgba(0,212,255,0.3); }
+.toast i { font-size: 14px; }
+.toast.success i { color: #4ade80; }
+.toast.error i { color: #f87171; }
+.toast.info i { color: var(--neon-blue); }
+@keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; transform: translateX(20px); } }
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  text-align: center; padding: 60px 20px;
+  color: var(--text-muted);
+}
+.empty-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.3; }
+.empty-title { font-family: var(--font-display); font-size: 1rem; font-weight: 600; margin-bottom: 8px; color: var(--text-secondary); }
+.empty-sub { font-size: 0.8rem; }
+
+/* ── LIGHT MODE ── */
+body.light {
+  --bg-void: #f0f4ff;
+  --bg-deep: #e8edf8;
+  --bg-surface: #e2e8f5;
+  --bg-elevated: #d8e0f0;
+  --bg-card: #eef2fc;
+  --bg-hover: #d0daee;
+  --bg-glass: rgba(240,244,255,0.85);
+  --border-subtle: rgba(0,50,150,0.06);
+  --border-dim: rgba(0,50,150,0.12);
+  --text-primary: #0f1729;
+  --text-secondary: #3a4a6a;
+  --text-muted: #7a8aaa;
+}
+
+/* ── RIPPLE ── */
+.ripple-host { position: relative; overflow: hidden; }
+.ripple {
+  position: absolute; border-radius: 50%;
+  background: rgba(0,212,255,0.2);
+  transform: scale(0); animation: ripple 0.5s ease-out;
+  pointer-events: none;
+}
+@keyframes ripple { to { transform: scale(4); opacity: 0; } }
+
+/* ── FILTER BAR ── */
+.filter-bar {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;
+  align-items: center;
+}
+.filter-chip {
+  padding: 5px 12px; border-radius: 99px; font-size: 0.72rem;
+  background: var(--bg-elevated); border: 1px solid var(--border-dim);
+  color: var(--text-muted); cursor: pointer; transition: all 0.2s;
+  font-family: var(--font-mono);
+}
+.filter-chip.active, .filter-chip:hover { color: var(--neon-blue); border-color: rgba(0,212,255,0.3); background: rgba(0,212,255,0.07); }
+
+/* ── RESPONSIVE MOBILE ── */
+@media(max-width:768px) {
+  #sidebar { transform: translateX(-100%); }
+  #sidebar.mobile-open { transform: translateX(0); }
+  #main { margin-left: 0 !important; }
+  .hamburger { display: flex !important; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .upload-form-grid { grid-template-columns: 1fr; }
+  .projects-grid { grid-template-columns: 1fr; }
+  #content { padding: 16px; }
+}
+.hamburger { display: none; }
+.mobile-overlay {
+  display: none; position: fixed; inset: 0; z-index: 99;
+  background: rgba(0,0,0,0.5); backdrop-filter: blur(2px);
+}
+.mobile-overlay.open { display: block; }
+
+/* ── KEYFRAME ANIMATIONS ── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.anim-in { animation: fadeInUp 0.35s ease both; }
+.anim-in:nth-child(1) { animation-delay: 0.05s; }
+.anim-in:nth-child(2) { animation-delay: 0.1s; }
+.anim-in:nth-child(3) { animation-delay: 0.15s; }
+.anim-in:nth-child(4) { animation-delay: 0.2s; }
+
+/* ── DRAG HANDLE ── */
+.drag-handle {
+  cursor: grab; color: var(--text-muted); font-size: 12px;
+  padding: 0 4px;
+}
+.drag-handle:active { cursor: grabbing; }
+
+/* ── NO-SELECT ── */
+.no-sel { user-select: none; }
+
+/* ── GLOW TEXT ── */
+.glow-text { text-shadow: 0 0 20px rgba(0,212,255,0.4); }
+
+/* ── SCROLLABLE TABLE ── */
+.table-wrap { overflow-x: auto; }
+table.data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+table.data-table th {
+  padding: 10px 14px; text-align: left;
+  background: var(--bg-elevated); color: var(--text-muted);
+  font-size: 0.7rem; letter-spacing: 0.5px; text-transform: uppercase;
+  border-bottom: 1px solid var(--border-subtle);
+}
+table.data-table td {
+  padding: 10px 14px; border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+table.data-table tr:hover td { background: var(--bg-hover); }
+</style>
+</head>
+<body>
+<!-- LOADING SCREEN -->
+<div id="loading-screen">
+  <div class="loading-logo">DevVault</div>
+  <div class="loading-bar-wrap"><div class="loading-bar"></div></div>
+  <div class="loading-text">Initializing workspace...</div>
+</div>
+
+<!-- PARTICLES -->
+<div id="particles"></div>
+
+<!-- TOAST -->
+<div id="toast-container"></div>
+
+<!-- MOBILE OVERLAY -->
+<div class="mobile-overlay" id="mobile-overlay" onclick="closeMobileSidebar()"></div>
+
+<!-- APP -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-icon"><i class="fas fa-layer-group"></i></div>
+      <div class="logo-text">DevVault</div>
+      <button class="sidebar-toggle" id="sidebar-toggle" onclick="toggleSidebar()" title="Toggle sidebar">
+        <i class="fas fa-chevron-left" id="sidebar-toggle-icon"></i>
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Main</div>
+      <button class="nav-item active" data-section="dashboard" onclick="navigate('dashboard', this)">
+        <i class="fas fa-th-large"></i><span>Dashboard</span>
+      </button>
+      <button class="nav-item" data-section="projects" onclick="navigate('projects', this)">
+        <i class="fas fa-folder-open"></i><span>My Projects</span>
+        <span class="nav-badge" id="badge-projects">0</span>
+      </button>
+      <button class="nav-item" data-section="upload" onclick="navigate('upload', this)">
+        <i class="fas fa-cloud-upload-alt"></i><span>Upload Files</span>
+      </button>
+      <button class="nav-item" data-section="categories" onclick="navigate('categories', this)">
+        <i class="fas fa-tags"></i><span>Categories</span>
+      </button>
+
+      <div class="sidebar-label">Library</div>
+      <button class="nav-item" data-section="favorites" onclick="navigate('favorites', this)">
+        <i class="fas fa-heart"></i><span>Favorites</span>
+        <span class="nav-badge" id="badge-fav">0</span>
+      </button>
+      <button class="nav-item" data-section="recent" onclick="navigate('recent', this)">
+        <i class="fas fa-clock"></i><span>Recent Files</span>
+      </button>
+      <button class="nav-item" data-section="filemanager" onclick="navigate('filemanager', this)">
+        <i class="fas fa-database"></i><span>File Manager</span>
+      </button>
+
+      <div class="sidebar-label">Config</div>
+      <button class="nav-item" data-section="settings" onclick="navigate('settings', this)">
+        <i class="fas fa-cog"></i><span>Settings</span>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="avatar">DV</div>
+      <div class="user-info">
+        <div class="user-name">Dev User</div>
+        <div class="user-sub">Free Plan · LocalStorage</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- TOPBAR -->
+    <header id="topbar">
+      <button class="icon-btn hamburger" style="display:none" onclick="openMobileSidebar()">
+        <i class="fas fa-bars"></i>
+      </button>
+      <div class="page-title" id="page-title">Dashboard</div>
+
+      <div class="search-wrap">
+        <i class="fas fa-search"></i>
+        <input type="text" id="search-input" placeholder="Search projects, files..." oninput="handleSearch(this.value)">
+      </div>
+
+      <div class="topbar-actions">
+        <div id="live-clock">00:00:00</div>
+        <button class="icon-btn theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+          <i class="fas fa-moon" id="theme-icon"></i>
+        </button>
+        <button class="icon-btn" onclick="navigate('upload', document.querySelector('[data-section=upload]'))" title="Upload">
+          <i class="fas fa-plus"></i>
+        </button>
+        <button class="icon-btn" title="Notifications">
+          <i class="fas fa-bell"></i>
+          <span class="notif-dot"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- CONTENT -->
+    <main id="content">
+
+      <!-- ========== DASHBOARD ========== -->
+      <section id="sec-dashboard" class="section active">
+        <div class="section-header anim-in">
+          <div>
+            <div class="section-title">Dashboard <span>Overview</span></div>
+            <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">Your developer workspace at a glance</div>
+          </div>
+          <button class="btn btn-primary" onclick="navigate('upload', document.querySelector('[data-section=upload]'))">
+            <i class="fas fa-plus"></i> New Project
+          </button>
+        </div>
+
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card anim-in" style="--card-glow:rgba(0,212,255,0.05);--card-border:rgba(0,212,255,0.2)">
+            <div class="stat-icon" style="background:rgba(0,212,255,0.1);color:var(--neon-blue)"><i class="fas fa-folder"></i></div>
+            <div class="stat-value" id="stat-projects" style="color:var(--neon-blue)">0</div>
+            <div class="stat-label">Total Projects</div>
+            <div class="stat-change"><i class="fas fa-arrow-up"></i> All time</div>
+          </div>
+          <div class="stat-card anim-in" style="--card-glow:rgba(168,85,247,0.05);--card-border:rgba(168,85,247,0.2)">
+            <div class="stat-icon" style="background:rgba(168,85,247,0.1);color:var(--neon-purple)"><i class="fas fa-file-code"></i></div>
+            <div class="stat-value" id="stat-files" style="color:var(--neon-purple)">0</div>
+            <div class="stat-label">Total Files</div>
+            <div class="stat-change" style="color:var(--neon-purple)"><i class="fas fa-circle"></i> Stored</div>
+          </div>
+          <div class="stat-card anim-in" style="--card-glow:rgba(0,255,234,0.05);--card-border:rgba(0,255,234,0.2)">
+            <div class="stat-icon" style="background:rgba(0,255,234,0.1);color:var(--neon-cyan)"><i class="fas fa-hdd"></i></div>
+            <div class="stat-value" id="stat-storage" style="color:var(--neon-cyan);font-size:1.4rem">0 KB</div>
+            <div class="stat-label">Storage Used</div>
+            <div class="stat-change" style="color:var(--neon-cyan)"><i class="fas fa-database"></i> IndexedDB</div>
+          </div>
+          <div class="stat-card anim-in" style="--card-glow:rgba(244,114,182,0.05);--card-border:rgba(244,114,182,0.2)">
+            <div class="stat-icon" style="background:rgba(244,114,182,0.1);color:var(--accent-pink)"><i class="fas fa-heart"></i></div>
+            <div class="stat-value" id="stat-fav" style="color:var(--accent-pink)">0</div>
+            <div class="stat-label">Favorites</div>
+            <div class="stat-change" style="color:var(--accent-pink)"><i class="fas fa-star"></i> Starred</div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card anim-in">
+            <div class="chart-title">Files by Type</div>
+            <div class="chart-canvas-wrap"><canvas id="chart-types"></canvas></div>
+          </div>
+          <div class="chart-card anim-in">
+            <div class="chart-title">Projects by Category</div>
+            <div class="chart-canvas-wrap"><canvas id="chart-cats"></canvas></div>
+          </div>
+        </div>
+
+        <div class="section-header" style="margin-top:8px">
+          <div class="section-title" style="font-size:1rem">Recent <span>Projects</span></div>
+          <button class="btn btn-ghost btn-sm" onclick="navigate('projects', document.querySelector('[data-section=projects]'))">View All <i class="fas fa-arrow-right"></i></button>
+        </div>
+        <div class="projects-grid" id="recent-projects-grid">
+          <div class="empty-state" style="grid-column:1/-1">
+            <div class="empty-icon"><i class="fas fa-folder-open"></i></div>
+            <div class="empty-title">No projects yet</div>
+            <div class="empty-sub">Upload your first project to get started</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== MY PROJECTS ========== -->
+      <section id="sec-projects" class="section">
+        <div class="section-header anim-in">
+          <div class="section-title">My <span>Projects</span></div>
+          <button class="btn btn-primary" onclick="navigate('upload', document.querySelector('[data-section=upload]'))">
+            <i class="fas fa-plus"></i> New Project
+          </button>
+        </div>
+        <div class="filter-bar" id="projects-filter">
+          <span style="font-size:.72rem;color:var(--text-muted);margin-right:4px">Filter:</span>
+          <span class="filter-chip active" data-cat="all" onclick="filterProjects('all', this)">All</span>
+        </div>
+        <div class="projects-grid" id="all-projects-grid">
+          <div class="empty-state" style="grid-column:1/-1">
+            <div class="empty-icon"><i class="fas fa-folder-open"></i></div>
+            <div class="empty-title">No projects found</div>
+            <div class="empty-sub">Start by uploading a new project</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== UPLOAD ========== -->
+      <section id="sec-upload" class="section">
+        <div class="section-header anim-in">
+          <div class="section-title">Upload <span>Files</span></div>
+        </div>
+
+        <div class="upload-zone anim-in" id="upload-zone"
+             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"
+             onclick="document.getElementById('file-input').click()">
+          <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+          <div class="upload-title">Drag &amp; Drop Files Here</div>
+          <div class="upload-subtitle">Or click to browse — supports multiple files<br>All data stored in browser IndexedDB</div>
+          <div class="upload-formats">
+            <span class="fmt-badge">.html</span><span class="fmt-badge">.css</span>
+            <span class="fmt-badge">.js</span><span class="fmt-badge">.zip</span>
+            <span class="fmt-badge">.png</span><span class="fmt-badge">.jpg</span>
+            <span class="fmt-badge">.gif</span><span class="fmt-badge">.svg</span>
+            <span class="fmt-badge">.mp4</span><span class="fmt-badge">.json</span>
+            <span class="fmt-badge">.txt</span><span class="fmt-badge">.md</span>
+          </div>
+        </div>
+        <input type="file" id="file-input" multiple style="display:none" onchange="handleFileSelect(event)">
+
+        <div style="background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-lg);padding:24px" class="anim-in">
+          <div style="font-family:var(--font-display);font-size:.9rem;font-weight:700;margin-bottom:16px;color:var(--text-secondary)">Project Details</div>
+          <div class="upload-form-grid">
+            <div class="form-group">
+              <label class="form-label">Project Name *</label>
+              <input type="text" class="form-input" id="proj-name" placeholder="e.g. Portfolio Website 2026">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select class="form-select" id="proj-category">
+                <option value="Landing Page">Landing Page</option>
+                <option value="Portfolio">Portfolio</option>
+                <option value="Organization">Organization</option>
+                <option value="Birthday Website">Birthday Website</option>
+                <option value="UI Design">UI Design</option>
+                <option value="College Project">College Project</option>
+                <option value="Dashboard">Dashboard</option>
+                <option value="E-Commerce">E-Commerce</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group" style="grid-column:1/-1">
+              <label class="form-label">Description</label>
+              <textarea class="form-textarea" id="proj-desc" placeholder="Brief description of your project..."></textarea>
+            </div>
+          </div>
+
+          <div id="selected-files-preview" style="margin-bottom:16px"></div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="saveProject()">
+              <i class="fas fa-save"></i> Save Project
+            </button>
+            <button class="btn btn-ghost" onclick="clearUploadForm()">
+              <i class="fas fa-times"></i> Clear
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== CATEGORIES ========== -->
+      <section id="sec-categories" class="section">
+        <div class="section-header anim-in">
+          <div class="section-title">Project <span>Categories</span></div>
+        </div>
+        <div class="categories-grid anim-in" id="categories-grid"></div>
+      </section>
+
+      <!-- ========== FAVORITES ========== -->
+      <section id="sec-favorites" class="section">
+        <div class="section-header anim-in">
+          <div class="section-title"><span>Favorites</span></div>
+        </div>
+        <div class="projects-grid anim-in" id="fav-grid">
+          <div class="empty-state" style="grid-column:1/-1">
+            <div class="empty-icon"><i class="fas fa-heart"></i></div>
+            <div class="empty-title">No favorites yet</div>
+            <div class="empty-sub">Click the heart icon on any project to add it here</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== RECENT FILES ========== -->
+      <section id="sec-recent" class="section">
+        <div class="section-header anim-in">
+          <div class="section-title">Recent <span>Files</span></div>
+        </div>
+        <div class="recent-grid anim-in" id="recent-files-grid">
+          <div class="empty-state" style="grid-column:1/-1">
+            <div class="empty-icon"><i class="fas fa-clock"></i></div>
+            <div class="empty-title">No recent files</div>
+            <div class="empty-sub">Recently uploaded files will appear here</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== FILE MANAGER ========== -->
+      <section id="sec-filemanager" class="section">
+        <div class="section-header anim-in">
+          <div class="section-title">File <span>Manager</span></div>
+          <div style="display:flex;gap:8px">
+            <input type="text" class="form-input" id="fm-search" placeholder="Search files..." oninput="fmSearch(this.value)" style="width:200px">
+            <select class="form-select" id="fm-sort" onchange="fmSort(this.value)" style="width:130px">
+              <option value="name">Sort: Name</option>
+              <option value="date">Sort: Date</option>
+              <option value="size">Sort: Size</option>
+              <option value="type">Sort: Type</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap anim-in">
+          <table class="data-table" id="fm-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Project</th>
+                <th>Type</th>
+                <th>Size</th>
+                <th>Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="fm-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ========== SETTINGS ========== -->
+      <section id="sec-settings" class="section">
+        <div class="section-header anim-in">
+          <div class="section-title">Settings & <span>Preferences</span></div>
+        </div>
+
+        <div class="storage-bar-wrap anim-in">
+          <div class="storage-bar-header">
+            <span class="storage-title"><i class="fas fa-database"></i> Browser Storage Usage</span>
+            <span class="storage-used" id="storage-used-text">0 KB used</span>
+          </div>
+          <div class="storage-track"><div class="storage-fill" id="storage-fill" style="width:0%"></div></div>
+        </div>
+
+        <div class="settings-section anim-in">
+          <div class="settings-section-title"><i class="fas fa-paint-brush"></i> &nbsp;Appearance</div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Dark Mode</div>
+              <div class="settings-row-desc">Toggle between dark and light theme</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="dark-toggle" checked onchange="toggleTheme()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Animations</div>
+              <div class="settings-row-desc">Enable smooth transitions and effects</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="anim-toggle" checked onchange="toggleAnimations(this.checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Floating Particles</div>
+              <div class="settings-row-desc">Ambient particle background effect</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="particle-toggle" checked onchange="toggleParticles(this.checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section anim-in">
+          <div class="settings-section-title"><i class="fas fa-database"></i> &nbsp;Data Management</div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Export Backup</div>
+              <div class="settings-row-desc">Download all project data as JSON</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="exportData()">
+              <i class="fas fa-download"></i> Export
+            </button>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Import Backup</div>
+              <div class="settings-row-desc">Restore data from a JSON backup file</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('import-input').click()">
+              <i class="fas fa-upload"></i> Import
+            </button>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Clear All Storage</div>
+              <div class="settings-row-desc">Permanently delete all stored projects and files</div>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="confirmClearStorage()">
+              <i class="fas fa-trash-alt"></i> Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="settings-section anim-in">
+          <div class="settings-section-title"><i class="fas fa-keyboard"></i> &nbsp;Keyboard Shortcuts</div>
+          <div class="settings-row">
+            <div class="settings-row-label"><kbd style="background:var(--bg-elevated);border:1px solid var(--border-dim);padding:2px 6px;border-radius:4px;font-size:.72rem">Ctrl + K</kbd></div>
+            <div class="settings-row-desc" style="color:var(--text-muted)">Focus Search</div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-label"><kbd style="background:var(--bg-elevated);border:1px solid var(--border-dim);padding:2px 6px;border-radius:4px;font-size:.72rem">Ctrl + N</kbd></div>
+            <div class="settings-row-desc" style="color:var(--text-muted)">New Project</div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-label"><kbd style="background:var(--bg-elevated);border:1px solid var(--border-dim);padding:2px 6px;border-radius:4px;font-size:.72rem">Ctrl + B</kbd></div>
+            <div class="settings-row-desc" style="color:var(--text-muted)">Toggle Sidebar</div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-label"><kbd style="background:var(--bg-elevated);border:1px solid var(--border-dim);padding:2px 6px;border-radius:4px;font-size:.72rem">Esc</kbd></div>
+            <div class="settings-row-desc" style="color:var(--text-muted)">Close Modal</div>
+          </div>
+        </div>
+
+        <div class="settings-section anim-in" style="text-align:center;padding:20px">
+          <div style="color:var(--text-muted);font-size:.75rem;line-height:2">
+            DevVault v2.0.0 &nbsp;·&nbsp; Frontend Only &nbsp;·&nbsp; No Backend &nbsp;·&nbsp; IndexedDB Storage<br>
+            Built with HTML · CSS · Vanilla JS · Chart.js · Highlight.js
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ========== PROJECT MODAL ========== -->
+<div class="modal-overlay" id="project-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-proj-name">Project Name</div>
+      <button class="modal-close" onclick="closeModal('project-modal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+      <span class="cat-badge" id="modal-proj-cat" style="font-size:.75rem;padding:4px 12px"></span>
+      <span style="font-size:.75rem;color:var(--text-muted)" id="modal-proj-date"></span>
+    </div>
+    <p style="font-size:.82rem;color:var(--text-secondary);margin-bottom:20px;line-height:1.7" id="modal-proj-desc"></p>
+
+    <div class="preview-tabs" id="modal-tabs"></div>
+    <div class="preview-content" id="modal-preview-content"></div>
+
+    <div style="margin-top:16px;border-top:1px solid var(--border-subtle);padding-top:16px">
+      <div style="font-size:.75rem;color:var(--text-muted);margin-bottom:8px">FILES IN THIS PROJECT</div>
+      <div id="modal-file-list" class="file-list"></div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:20px">
+      <button class="btn btn-primary btn-sm" onclick="downloadProject()"><i class="fas fa-download"></i> Download All</button>
+      <button class="btn btn-ghost btn-sm" onclick="deleteCurrentProject()"><i class="fas fa-trash"></i> Delete Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== RENAME MODAL ========== -->
+<div class="modal-overlay" id="rename-modal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header">
+      <div class="modal-title">Rename File</div>
+      <button class="modal-close" onclick="closeModal('rename-modal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">New Name</label>
+      <input type="text" class="form-input" id="rename-input" placeholder="filename.ext">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn btn-primary" onclick="confirmRename()"><i class="fas fa-check"></i> Rename</button>
+      <button class="btn btn-ghost" onclick="closeModal('rename-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== CONFIRM MODAL ========== -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <div class="modal-title" id="confirm-title">Confirm</div>
+      <button class="modal-close" onclick="closeModal('confirm-modal')"><i class="fas fa-times"></i></button>
+    </div>
+    <p style="font-size:.85rem;color:var(--text-secondary);margin-bottom:20px" id="confirm-message"></p>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-danger" id="confirm-ok-btn">Confirm</button>
+      <button class="btn btn-ghost" onclick="closeModal('confirm-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
+
+<script>
+/* =====================================================
+   DEVVAULT — COMPLETE APPLICATION LOGIC
+   ===================================================== */
+
+// ── STATE ──────────────────────────────────────────────
+let db; // IndexedDB instance
+let projects = []; // In-memory project list
+let pendingFiles = []; // Files selected for upload
+let currentProjectId = null; // Currently opened project
+let currentRenameKey = null; // File being renamed
+let sidebarCollapsed = false;
+let isDark = true;
+let animEnabled = true;
+let particlesEnabled = true;
+let activeFilter = 'all';
+
+// ── CATEGORY COLORS ────────────────────────────────────
+const CAT_STYLES = {
+  'Landing Page':    { color: '#00d4ff', bg: 'rgba(0,212,255,0.12)', a: '#00d4ff22', b: '#7c3aed22', icon: '🌐', border: 'rgba(0,212,255,0.25)' },
+  'Portfolio':       { color: '#a855f7', bg: 'rgba(168,85,247,0.12)', a: '#a855f722', b: '#ec489922', icon: '🎨', border: 'rgba(168,85,247,0.25)' },
+  'Organization':    { color: '#22c55e', bg: 'rgba(34,197,94,0.12)', a: '#22c55e22', b: '#06b6d422', icon: '🏢', border: 'rgba(34,197,94,0.25)' },
+  'Birthday Website':{ color: '#f472b6', bg: 'rgba(244,114,182,0.12)', a: '#f472b622', b: '#fb923c22', icon: '🎂', border: 'rgba(244,114,182,0.25)' },
+  'UI Design':       { color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', a: '#f59e0b22', b: '#ef444422', icon: '✏️', border: 'rgba(245,158,11,0.25)' },
+  'College Project': { color: '#06b6d4', bg: 'rgba(6,182,212,0.12)', a: '#06b6d422', b: '#22c55e22', icon: '📚', border: 'rgba(6,182,212,0.25)' },
+  'Dashboard':       { color: '#8b5cf6', bg: 'rgba(139,92,246,0.12)', a: '#8b5cf622', b: '#00d4ff22', icon: '📊', border: 'rgba(139,92,246,0.25)' },
+  'E-Commerce':      { color: '#10b981', bg: 'rgba(16,185,129,0.12)', a: '#10b98122', b: '#f59e0b22', icon: '🛒', border: 'rgba(16,185,129,0.25)' },
+  'Other':           { color: '#64748b', bg: 'rgba(100,116,139,0.12)', a: '#64748b22', b: '#47556922', icon: '📁', border: 'rgba(100,116,139,0.25)' },
+};
+
+// File type icons
+const FILE_ICONS = {
+  html: { icon: 'fa-file-code', color: '#f97316' },
+  css:  { icon: 'fa-file-code', color: '#38bdf8' },
+  js:   { icon: 'fa-file-code', color: '#fbbf24' },
+  json: { icon: 'fa-file-alt',  color: '#a78bfa' },
+  zip:  { icon: 'fa-file-archive', color: '#94a3b8' },
+  png:  { icon: 'fa-file-image', color: '#34d399' },
+  jpg:  { icon: 'fa-file-image', color: '#34d399' },
+  jpeg: { icon: 'fa-file-image', color: '#34d399' },
+  gif:  { icon: 'fa-file-image', color: '#f472b6' },
+  svg:  { icon: 'fa-file-image', color: '#22d3ee' },
+  mp4:  { icon: 'fa-file-video', color: '#818cf8' },
+  webm: { icon: 'fa-file-video', color: '#818cf8' },
+  md:   { icon: 'fa-file-alt',   color: '#d1d5db' },
+  txt:  { icon: 'fa-file-alt',   color: '#9ca3af' },
+};
+
+function getFileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  return FILE_ICONS[ext] || { icon: 'fa-file', color: '#9ca3af' };
+}
+
+// ── INDEXEDDB INIT ──────────────────────────────────────
+function initDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('DevVaultDB', 2);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('projects')) {
+        db.createObjectStore('projects', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('files')) {
+        const fs = db.createObjectStore('files', { keyPath: 'key' });
+        fs.createIndex('projectId', 'projectId');
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = e => reject(e);
+  });
+}
+
+function dbGet(store, key) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+function dbGetAll(store) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+function dbPut(store, obj) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).put(obj);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+function dbDelete(store, key) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).delete(key);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+function dbGetIndex(store, index, value) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).index(index).getAll(value);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+// ── LOAD PROJECTS FROM DB ───────────────────────────────
+async function loadProjects() {
+  projects = await dbGetAll('projects');
+  projects.sort((a, b) => b.createdAt - a.createdAt);
+  updateUI();
+}
+
+// ── UPDATE ALL UI ───────────────────────────────────────
+function updateUI() {
+  updateStats();
+  renderProjectsGrid('recent-projects-grid', projects.slice(0, 6));
+  renderProjectsGrid('all-projects-grid', projects);
+  renderFavorites();
+  renderCategories();
+  renderRecentFiles();
+  renderFileManager();
+  updateBadges();
+  updateStorageBar();
+  renderFilterChips();
+  updateCharts();
+}
+
+// ── STATS ───────────────────────────────────────────────
+function updateStats() {
+  animateCount('stat-projects', projects.length);
+  animateCount('stat-fav', projects.filter(p => p.favorite).length);
+  dbGetAll('files').then(files => {
+    animateCount('stat-files', files.length);
+    const total = files.reduce((s, f) => s + (f.size || 0), 0);
+    document.getElementById('stat-storage').textContent = formatBytes(total);
+  });
+}
+
+function animateCount(id, target) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const start = parseInt(el.textContent) || 0;
+  const diff = target - start;
+  if (diff === 0) return;
+  let frame = 0; const frames = 20;
+  const tick = () => {
+    frame++;
+    el.textContent = Math.round(start + diff * (frame / frames));
+    if (frame < frames) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(2) + ' MB';
+}
+
+function updateBadges() {
+  document.getElementById('badge-projects').textContent = projects.length;
+  document.getElementById('badge-fav').textContent = projects.filter(p => p.favorite).length;
+}
+
+function updateStorageBar() {
+  dbGetAll('files').then(files => {
+    const total = files.reduce((s, f) => s + (f.size || 0), 0);
+    const pct = Math.min((total / (5 * 1024 * 1024)) * 100, 100).toFixed(1);
+    const fill = document.getElementById('storage-fill');
+    const txt = document.getElementById('storage-used-text');
+    if (fill) fill.style.width = pct + '%';
+    if (txt) txt.textContent = `${formatBytes(total)} used`;
+  });
+}
+
+// ── PROJECT CARD HTML ───────────────────────────────────
+function projectCardHTML(p) {
+  const cs = CAT_STYLES[p.category] || CAT_STYLES['Other'];
+  const date = new Date(p.createdAt).toLocaleDateString('id-ID', {day:'2-digit',month:'short',year:'numeric'});
+  return `
+  <div class="project-card anim-in" draggable="true" data-id="${p.id}">
+    <div class="project-card-thumb" onclick="openProject('${p.id}')">
+      <div class="project-card-thumb-gradient" style="--thumb-a:${cs.a};--thumb-b:${cs.b}"></div>
+      <div class="project-card-thumb-icon" style="color:${cs.color}"><i class="fas fa-folder-open"></i></div>
+    </div>
+    <div class="project-card-body" onclick="openProject('${p.id}')">
+      <div class="project-card-name">${escHtml(p.name)}</div>
+      <div class="project-card-meta">
+        <i class="fas fa-file" style="font-size:10px"></i>
+        <span id="fc-${p.id}">...</span> files
+        <span style="margin:0 4px">·</span>
+        <i class="fas fa-clock" style="font-size:10px"></i> ${date}
+      </div>
+    </div>
+    <div class="project-card-footer">
+      <span class="cat-badge" style="color:${cs.color};background:${cs.bg};border:1px solid ${cs.border}">
+        ${cs.icon} ${escHtml(p.category)}
+      </span>
+      <div class="project-actions">
+        <button class="fav-btn ${p.favorite?'active':''}" onclick="toggleFav('${p.id}',event)" title="Favorite">
+          <i class="fas fa-heart"></i>
+        </button>
+        <button onclick="openProject('${p.id}')" title="Preview"><i class="fas fa-eye"></i></button>
+        <button onclick="confirmDeleteProject('${p.id}',event)" title="Delete" class="del"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderProjectsGrid(gridId, list) {
+  const grid = document.getElementById(gridId);
+  if (!grid) return;
+  if (!list || list.length === 0) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon"><i class="fas fa-folder-open"></i></div>
+      <div class="empty-title">No projects yet</div>
+      <div class="empty-sub">Upload your first project above</div>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = list.map(projectCardHTML).join('');
+  // Load file counts async
+  list.forEach(async p => {
+    const files = await dbGetIndex('files', 'projectId', p.id);
+    const el = document.getElementById('fc-' + p.id);
+    if (el) el.textContent = files.length;
+  });
+  addRipple();
+}
+
+function renderFilterChips() {
+  const bar = document.getElementById('projects-filter');
+  if (!bar) return;
+  const cats = [...new Set(projects.map(p => p.category))];
+  bar.innerHTML = `<span style="font-size:.72rem;color:var(--text-muted);margin-right:4px">Filter:</span>
+    <span class="filter-chip ${activeFilter==='all'?'active':''}" data-cat="all" onclick="filterProjects('all',this)">All</span>
+    ${cats.map(c => `<span class="filter-chip ${activeFilter===c?'active':''}" data-cat="${escHtml(c)}" onclick="filterProjects('${escHtml(c)}',this)">${escHtml(c)}</span>`).join('')}`;
+}
+
+function filterProjects(cat, el) {
+  activeFilter = cat;
+  document.querySelectorAll('#projects-filter .filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  const list = cat === 'all' ? projects : projects.filter(p => p.category === cat);
+  renderProjectsGrid('all-projects-grid', list);
+}
+
+// ── FAVORITES ───────────────────────────────────────────
+function renderFavorites() {
+  const favs = projects.filter(p => p.favorite);
+  const grid = document.getElementById('fav-grid');
+  if (!grid) return;
+  if (favs.length === 0) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon"><i class="fas fa-heart"></i></div>
+      <div class="empty-title">No favorites yet</div>
+      <div class="empty-sub">Click the heart on any project</div>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = favs.map(projectCardHTML).join('');
+}
+
+async function toggleFav(id, e) {
+  e.stopPropagation();
+  const p = projects.find(x => x.id === id);
+  if (!p) return;
+  p.favorite = !p.favorite;
+  await dbPut('projects', p);
+  updateUI();
+  showToast(p.favorite ? 'Added to favorites' : 'Removed from favorites', p.favorite ? 'success' : 'info');
+}
+
+// ── CATEGORIES ──────────────────────────────────────────
+function renderCategories() {
+  const grid = document.getElementById('categories-grid');
+  if (!grid) return;
+  const allCats = Object.keys(CAT_STYLES);
+  grid.innerHTML = allCats.map(cat => {
+    const cs = CAT_STYLES[cat];
+    const count = projects.filter(p => p.category === cat).length;
+    return `<div class="category-card" style="--cat-a:${cs.a};--cat-border:${cs.border}" onclick="navigate('projects', document.querySelector('[data-section=projects]')); filterProjects('${cat}', document.querySelector('[data-cat=\\'${cat}\\']') || {classList:{add:()=>{},remove:()=>{}}})">
+      <div class="cat-icon">${cs.icon}</div>
+      <div class="cat-name" style="color:${cs.color}">${cat}</div>
+      <div class="cat-count">${count} project${count !== 1 ? 's' : ''}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── RECENT FILES ────────────────────────────────────────
+async function renderRecentFiles() {
+  const grid = document.getElementById('recent-files-grid');
+  if (!grid) return;
+  const files = await dbGetAll('files');
+  files.sort((a, b) => b.uploadedAt - a.uploadedAt);
+  const recent = files.slice(0, 12);
+  if (recent.length === 0) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon"><i class="fas fa-clock"></i></div>
+      <div class="empty-title">No recent files</div>
+      <div class="empty-sub">Upload files to see them here</div>
+    </div>`;
+    return;
+  }
+  const projectMap = {};
+  projects.forEach(p => { projectMap[p.id] = p.name; });
+
+  grid.innerHTML = recent.map(f => {
+    const fi = getFileIcon(f.name);
+    const proj = projectMap[f.projectId] || 'Unknown';
+    const date = new Date(f.uploadedAt).toLocaleDateString('id-ID');
+    return `<div class="recent-card" onclick="openProject('${f.projectId}')">
+      <div class="recent-icon" style="background:rgba(0,0,0,0.2);border:1px solid var(--border-dim);color:${fi.color}">
+        <i class="fas ${fi.icon}"></i>
+      </div>
+      <div class="recent-info">
+        <div class="recent-name">${escHtml(f.name)}</div>
+        <div class="recent-meta">${escHtml(proj)} · ${date}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── FILE MANAGER ────────────────────────────────────────
+let fmFiles = [];
+let fmQuery = '';
+let fmSortBy = 'name';
+
+async function renderFileManager() {
+  fmFiles = await dbGetAll('files');
+  fmFiles.sort((a, b) => (a.name||'').localeCompare(b.name||''));
+  renderFMTable();
+}
+
+function renderFMTable() {
+  const tbody = document.getElementById('fm-tbody');
+  if (!tbody) return;
+  const projectMap = {};
+  projects.forEach(p => { projectMap[p.id] = p.name; });
+
+  let list = [...fmFiles];
+  if (fmQuery) list = list.filter(f => f.name.toLowerCase().includes(fmQuery.toLowerCase()));
+  if (fmSortBy === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
+  if (fmSortBy === 'date') list.sort((a,b) => b.uploadedAt - a.uploadedAt);
+  if (fmSortBy === 'size') list.sort((a,b) => b.size - a.size);
+  if (fmSortBy === 'type') list.sort((a,b) => a.name.split('.').pop().localeCompare(b.name.split('.').pop()));
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted)">No files found</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(f => {
+    const fi = getFileIcon(f.name);
+    const ext = f.name.split('.').pop().toUpperCase();
+    const proj = projectMap[f.projectId] || 'Unknown';
+    const date = new Date(f.uploadedAt).toLocaleDateString('id-ID');
+    return `<tr>
+      <td><span style="color:${fi.color};margin-right:8px"><i class="fas ${fi.icon}"></i></span>${escHtml(f.name)}</td>
+      <td style="color:var(--text-muted)">${escHtml(proj)}</td>
+      <td><span style="font-size:.65rem;padding:2px 6px;background:var(--bg-elevated);border-radius:4px;color:${fi.color}">${ext}</span></td>
+      <td style="color:var(--text-muted)">${formatBytes(f.size||0)}</td>
+      <td style="color:var(--text-muted)">${date}</td>
+      <td>
+        <div style="display:flex;gap:4px">
+          <button style="background:none;border:1px solid var(--border-dim);padding:3px 8px;border-radius:5px;cursor:pointer;color:var(--text-muted);font-size:11px;font-family:var(--font-mono)" onclick="startRename('${f.key}','${escHtml(f.name)}')" title="Rename"><i class="fas fa-pencil-alt"></i></button>
+          <button style="background:none;border:1px solid var(--border-dim);padding:3px 8px;border-radius:5px;cursor:pointer;color:var(--text-muted);font-size:11px;font-family:var(--font-mono)" onclick="downloadFile('${f.key}')" title="Download"><i class="fas fa-download"></i></button>
+          <button style="background:none;border:1px solid rgba(248,113,113,.2);padding:3px 8px;border-radius:5px;cursor:pointer;color:#f87171;font-size:11px;font-family:var(--font-mono)" onclick="deleteFile('${f.key}')" title="Delete"><i class="fas fa-trash"></i></button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function fmSearch(q) { fmQuery = q; renderFMTable(); }
+function fmSort(v) { fmSortBy = v; renderFMTable(); }
+
+// ── RENAME ──────────────────────────────────────────────
+function startRename(key, name) {
+  currentRenameKey = key;
+  document.getElementById('rename-input').value = name;
+  openModal('rename-modal');
+}
+async function confirmRename() {
+  if (!currentRenameKey) return;
+  const newName = document.getElementById('rename-input').value.trim();
+  if (!newName) return;
+  const file = await dbGet('files', currentRenameKey);
+  if (!file) return;
+  const oldKey = file.key;
+  file.name = newName;
+  file.key = file.projectId + '_' + Date.now() + '_' + newName;
+  await dbDelete('files', oldKey);
+  await dbPut('files', file);
+  closeModal('rename-modal');
+  showToast('File renamed successfully', 'success');
+  await loadProjects();
+}
+
+// ── DELETE FILE ─────────────────────────────────────────
+async function deleteFile(key) {
+  await dbDelete('files', key);
+  showToast('File deleted', 'info');
+  await loadProjects();
+}
+
+async function downloadFile(key) {
+  const file = await dbGet('files', key);
+  if (!file || !file.data) return;
+  const a = document.createElement('a');
+  a.href = file.data;
+  a.download = file.name;
+  a.click();
+}
+
+// ── UPLOAD / DRAG & DROP ────────────────────────────────
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.add('dragover');
+}
+function handleDragLeave() {
+  document.getElementById('upload-zone').classList.remove('dragover');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('dragover');
+  const files = Array.from(e.dataTransfer.files);
+  addPendingFiles(files);
+}
+function handleFileSelect(e) {
+  addPendingFiles(Array.from(e.target.files));
+  e.target.value = '';
+}
+
+function addPendingFiles(files) {
+  files.forEach(f => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      pendingFiles.push({ name: f.name, data: ev.target.result, size: f.size, type: f.type });
+      renderPendingFiles();
+    };
+    reader.readAsDataURL(f);
+  });
+  showToast(`${files.length} file(s) added`, 'info');
+}
+
+function renderPendingFiles() {
+  const wrap = document.getElementById('selected-files-preview');
+  if (!pendingFiles.length) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = `<div style="font-size:.75rem;color:var(--text-secondary);margin-bottom:8px">${pendingFiles.length} file(s) selected:</div>
+  <div class="file-list">
+    ${pendingFiles.map((f, i) => {
+      const fi = getFileIcon(f.name);
+      return `<div class="file-item">
+        <span class="file-icon" style="color:${fi.color}"><i class="fas ${fi.icon}"></i></span>
+        <div class="file-info">
+          <div class="file-name">${escHtml(f.name)}</div>
+          <div class="file-meta">${formatBytes(f.size)}</div>
+        </div>
+        <div class="file-actions">
+          <button class="del" onclick="removePending(${i})" title="Remove"><i class="fas fa-times"></i></button>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function removePending(idx) {
+  pendingFiles.splice(idx, 1);
+  renderPendingFiles();
+}
+
+async function saveProject() {
+  const name = document.getElementById('proj-name').value.trim();
+  if (!name) { showToast('Please enter a project name', 'error'); return; }
+  if (!pendingFiles.length) { showToast('Please select at least one file', 'error'); return; }
+
+  const id = 'proj_' + Date.now();
+  const project = {
+    id, name,
+    category: document.getElementById('proj-category').value,
+    description: document.getElementById('proj-desc').value.trim(),
+    createdAt: Date.now(),
+    favorite: false,
+  };
+
+  await dbPut('projects', project);
+
+  for (const f of pendingFiles) {
+    const key = id + '_' + Date.now() + '_' + f.name;
+    await dbPut('files', {
+      key, name: f.name, data: f.data,
+      size: f.size, type: f.type,
+      projectId: id, uploadedAt: Date.now()
+    });
+    await delay(1); // small gap to ensure unique keys
+  }
+
+  showToast(`Project "${name}" saved successfully!`, 'success');
+  clearUploadForm();
+  await loadProjects();
+  navigate('projects', document.querySelector('[data-section=projects]'));
+}
+
+function clearUploadForm() {
+  document.getElementById('proj-name').value = '';
+  document.getElementById('proj-desc').value = '';
+  pendingFiles = [];
+  renderPendingFiles();
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── OPEN PROJECT MODAL ──────────────────────────────────
+async function openProject(id) {
+  const p = projects.find(x => x.id === id);
+  if (!p) return;
+  currentProjectId = id;
+
+  const cs = CAT_STYLES[p.category] || CAT_STYLES['Other'];
+  document.getElementById('modal-proj-name').textContent = p.name;
+  document.getElementById('modal-proj-date').textContent =
+    'Created: ' + new Date(p.createdAt).toLocaleDateString('id-ID', {dateStyle:'long'});
+
+  const catBadge = document.getElementById('modal-proj-cat');
+  catBadge.textContent = `${cs.icon} ${p.category}`;
+  catBadge.style.cssText = `color:${cs.color};background:${cs.bg};border:1px solid ${cs.border};font-size:.75rem;padding:4px 12px`;
+  document.getElementById('modal-proj-desc').textContent = p.description || 'No description provided.';
+
+  const files = await dbGetIndex('files', 'projectId', id);
+
+  // Build tabs for previewable files
+  const previewable = files.filter(f => {
+    const ext = f.name.split('.').pop().toLowerCase();
+    return ['html','css','js','json','md','txt','svg','png','jpg','jpeg','gif','mp4','webm'].includes(ext);
+  });
+
+  const tabsEl = document.getElementById('modal-tabs');
+  const contentEl = document.getElementById('modal-preview-content');
+  tabsEl.innerHTML = '';
+  contentEl.innerHTML = `<div style="color:var(--text-muted);font-size:.82rem;padding:20px 0">Select a file tab to preview</div>`;
+
+  if (previewable.length > 0) {
+    previewable.slice(0, 6).forEach((f, i) => {
+      const tab = document.createElement('button');
+      tab.className = 'preview-tab' + (i === 0 ? ' active' : '');
+      tab.textContent = f.name.length > 16 ? f.name.substring(0, 14) + '…' : f.name;
+      tab.onclick = () => {
+        document.querySelectorAll('.preview-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        showPreview(f, contentEl);
+      };
+      tabsEl.appendChild(tab);
+    });
+    showPreview(previewable[0], contentEl);
+  }
+
+  // File list
+  const fileList = document.getElementById('modal-file-list');
+  fileList.innerHTML = files.map(f => {
+    const fi = getFileIcon(f.name);
+    return `<div class="file-item">
+      <span class="file-icon" style="color:${fi.color}"><i class="fas ${fi.icon}"></i></span>
+      <div class="file-info">
+        <div class="file-name">${escHtml(f.name)}</div>
+        <div class="file-meta">${formatBytes(f.size||0)} · ${new Date(f.uploadedAt).toLocaleDateString('id-ID')}</div>
+      </div>
+      <div class="file-actions">
+        <button onclick="downloadFile('${f.key}')" title="Download"><i class="fas fa-download"></i></button>
+        <button class="del" onclick="deleteFileInModal('${f.key}')" title="Delete"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`;
+  }).join('') || '<div style="color:var(--text-muted);font-size:.8rem;padding:8px 0">No files in this project</div>';
+
+  openModal('project-modal');
+
+  // Track recent open in localStorage
+  let recents = JSON.parse(localStorage.getItem('dv_recent') || '[]');
+  recents = recents.filter(r => r !== id);
+  recents.unshift(id);
+  recents = recents.slice(0, 10);
+  localStorage.setItem('dv_recent', JSON.stringify(recents));
+}
+
+function showPreview(file, container) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  const imageTypes = ['png','jpg','jpeg','gif','svg','webp'];
+  const videoTypes = ['mp4','webm'];
+  const codeTypes = ['html','css','js','json','md','txt','xml','ts'];
+
+  if (imageTypes.includes(ext)) {
+    container.innerHTML = `<img src="${file.data}" class="preview-img" style="max-height:350px">`;
+  } else if (videoTypes.includes(ext)) {
+    container.innerHTML = `<video src="${file.data}" class="preview-video" controls></video>`;
+  } else if (codeTypes.includes(ext)) {
+    const code = atob(file.data.split(',')[1] || '').substring(0, 8000);
+    const langMap = { js:'javascript', ts:'typescript', css:'css', html:'html', json:'json', md:'markdown', xml:'xml' };
+    const lang = langMap[ext] || 'plaintext';
+    container.innerHTML = `<div class="preview-code-area"><pre><code class="language-${lang}">${escHtml(code)}</code></pre></div>`;
+    container.querySelectorAll('pre code').forEach(b => { try { hljs.highlightElement(b); } catch(e){} });
+  } else {
+    container.innerHTML = `<div style="color:var(--text-muted);font-size:.82rem;padding:20px 0">Preview not available for this file type</div>`;
+  }
+}
+
+async function deleteFileInModal(key) {
+  await dbDelete('files', key);
+  showToast('File deleted', 'info');
+  loadProjects();
+  openProject(currentProjectId); // re-render modal
+}
+
+// ── DELETE PROJECT ──────────────────────────────────────
+function confirmDeleteProject(id, e) {
+  e && e.stopPropagation();
+  showConfirm('Delete Project', 'This will permanently delete the project and all its files. This action cannot be undone.', async () => {
+    const files = await dbGetIndex('files', 'projectId', id);
+    for (const f of files) await dbDelete('files', f.key);
+    await dbDelete('projects', id);
+    closeModal('project-modal');
+    showToast('Project deleted', 'info');
+    await loadProjects();
+  });
+}
+function deleteCurrentProject() { confirmDeleteProject(currentProjectId); }
+
+// ── DOWNLOAD ALL ────────────────────────────────────────
+async function downloadProject() {
+  const files = await dbGetIndex('files', 'projectId', currentProjectId);
+  if (!files.length) { showToast('No files to download', 'error'); return; }
+  files.forEach(f => {
+    const a = document.createElement('a');
+    a.href = f.data; a.download = f.name; a.click();
+  });
+  showToast(`Downloading ${files.length} file(s)...`, 'success');
+}
+
+// ── CHARTS ──────────────────────────────────────────────
+let chartTypes = null, chartCats = null;
+
+async function updateCharts() {
+  const files = await dbGetAll('files');
+
+  // Chart 1: Files by type
+  const typeCount = {};
+  files.forEach(f => {
+    const ext = f.name.split('.').pop().toLowerCase();
+    typeCount[ext] = (typeCount[ext] || 0) + 1;
+  });
+  const typeLabels = Object.keys(typeCount);
+  const typeData = Object.values(typeCount);
+  const typeColors = typeLabels.map(ext => {
+    const fi = FILE_ICONS[ext];
+    return fi ? fi.color : '#9ca3af';
+  });
+
+  const ctxTypes = document.getElementById('chart-types');
+  if (ctxTypes) {
+    if (chartTypes) chartTypes.destroy();
+    chartTypes = new Chart(ctxTypes, {
+      type: 'doughnut',
+      data: {
+        labels: typeLabels.map(l => '.' + l),
+        datasets: [{ data: typeData, backgroundColor: typeColors, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'right', labels: { color: '#8888aa', font: { family: 'JetBrains Mono', size: 11 }, boxWidth: 12, padding: 10 } } },
+        cutout: '65%'
+      }
+    });
+  }
+
+  // Chart 2: Projects by category
+  const catCount = {};
+  projects.forEach(p => { catCount[p.category] = (catCount[p.category] || 0) + 1; });
+  const catLabels = Object.keys(catCount);
+  const catData = Object.values(catCount);
+  const catColors = catLabels.map(c => (CAT_STYLES[c] || CAT_STYLES['Other']).color);
+
+  const ctxCats = document.getElementById('chart-cats');
+  if (ctxCats) {
+    if (chartCats) chartCats.destroy();
+    chartCats = new Chart(ctxCats, {
+      type: 'bar',
+      data: {
+        labels: catLabels,
+        datasets: [{ data: catData, backgroundColor: catColors.map(c => c + '33'), borderColor: catColors, borderWidth: 1, borderRadius: 6 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#8888aa', font: { family: 'JetBrains Mono', size: 10 }, maxRotation: 30 } },
+          y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#8888aa', font: { family: 'JetBrains Mono', size: 11 }, stepSize: 1 } }
+        }
+      }
+    });
+  }
+}
+
+// ── NAVIGATION ──────────────────────────────────────────
+function navigate(section, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  const sec = document.getElementById('sec-' + section);
+  if (sec) sec.classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+
+  const titles = {
+    dashboard: 'Dashboard', projects: 'My Projects', upload: 'Upload Files',
+    categories: 'Categories', favorites: 'Favorites', recent: 'Recent Files',
+    filemanager: 'File Manager', settings: 'Settings'
+  };
+  document.getElementById('page-title').textContent = titles[section] || section;
+
+  if (section === 'projects') renderProjectsGrid('all-projects-grid', projects);
+  if (section === 'categories') renderCategories();
+  if (section === 'favorites') renderFavorites();
+  if (section === 'recent') renderRecentFiles();
+  if (section === 'filemanager') renderFileManager();
+  if (section === 'settings') updateStorageBar();
+  if (section === 'dashboard') updateCharts();
+
+  closeMobileSidebar();
+}
+
+// ── SEARCH ──────────────────────────────────────────────
+function handleSearch(q) {
+  if (!q.trim()) { renderProjectsGrid('all-projects-grid', projects); return; }
+  const filtered = projects.filter(p =>
+    p.name.toLowerCase().includes(q.toLowerCase()) ||
+    p.category.toLowerCase().includes(q.toLowerCase()) ||
+    (p.description || '').toLowerCase().includes(q.toLowerCase())
+  );
+  navigate('projects', document.querySelector('[data-section=projects]'));
+  renderProjectsGrid('all-projects-grid', filtered);
+}
+
+// ── SIDEBAR ─────────────────────────────────────────────
+function toggleSidebar() {
+  sidebarCollapsed = !sidebarCollapsed;
+  document.getElementById('sidebar').classList.toggle('collapsed', sidebarCollapsed);
+  document.getElementById('main').classList.toggle('sidebar-collapsed', sidebarCollapsed);
+  document.getElementById('sidebar-toggle-icon').className =
+    sidebarCollapsed ? 'fas fa-chevron-right' : 'fas fa-chevron-left';
+  localStorage.setItem('dv_sidebar', sidebarCollapsed ? '1' : '0');
+}
+function openMobileSidebar() {
+  document.getElementById('sidebar').classList.add('mobile-open');
+  document.getElementById('mobile-overlay').classList.add('open');
+}
+function closeMobileSidebar() {
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('mobile-overlay').classList.remove('open');
+}
+
+// ── THEME ───────────────────────────────────────────────
+function toggleTheme() {
+  isDark = !isDark;
+  document.body.classList.toggle('light', !isDark);
+  document.getElementById('theme-icon').className = isDark ? 'fas fa-moon' : 'fas fa-sun';
+  const dt = document.getElementById('dark-toggle');
+  if (dt) dt.checked = isDark;
+  localStorage.setItem('dv_theme', isDark ? 'dark' : 'light');
+}
+
+// ── ANIMATIONS ──────────────────────────────────────────
+function toggleAnimations(on) {
+  animEnabled = on;
+  document.documentElement.style.setProperty('--transition-speed', on ? '0.3s' : '0s');
+  localStorage.setItem('dv_anim', on ? '1' : '0');
+}
+
+// ── PARTICLES ───────────────────────────────────────────
+function createParticles() {
+  const container = document.getElementById('particles');
+  container.innerHTML = '';
+  if (!particlesEnabled) return;
+  for (let i = 0; i < 25; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 3 + 1;
+    const left = Math.random() * 100;
+    const duration = Math.random() * 20 + 15;
+    const delay = Math.random() * 20;
+    const dx = (Math.random() - 0.5) * 200 + 'px';
+    p.style.cssText = `
+      width:${size}px;height:${size}px;
+      left:${left}%;bottom:0;
+      --dx:${dx};
+      animation-duration:${duration}s;
+      animation-delay:${delay}s;
+    `;
+    container.appendChild(p);
+  }
+}
+function toggleParticles(on) {
+  particlesEnabled = on;
+  if (on) createParticles(); else document.getElementById('particles').innerHTML = '';
+  localStorage.setItem('dv_particles', on ? '1' : '0');
+}
+
+// ── MODAL HELPERS ───────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+let confirmCallback = null;
+function showConfirm(title, msg, cb) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-message').textContent = msg;
+  confirmCallback = cb;
+  document.getElementById('confirm-ok-btn').onclick = () => { closeModal('confirm-modal'); cb && cb(); };
+  openModal('confirm-modal');
+}
+
+function confirmClearStorage() {
+  showConfirm('Clear All Storage', 'This will permanently delete ALL projects, files, and settings. This cannot be undone!', async () => {
+    const tx1 = db.transaction('projects', 'readwrite');
+    tx1.objectStore('projects').clear();
+    const tx2 = db.transaction('files', 'readwrite');
+    tx2.objectStore('files').clear();
+    localStorage.clear();
+    projects = [];
+    updateUI();
+    showToast('All storage cleared', 'info');
+  });
+}
+
+// ── EXPORT / IMPORT ─────────────────────────────────────
+async function exportData() {
+  const files = await dbGetAll('files');
+  const data = { version: 2, exportedAt: Date.now(), projects, files };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `devvault-backup-${Date.now()}.json`;
+  a.click();
+  showToast('Backup exported successfully', 'success');
+}
+
+async function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  try {
+    const data = JSON.parse(text);
+    if (!data.projects || !data.files) throw new Error('Invalid format');
+    for (const p of data.projects) await dbPut('projects', p);
+    for (const f of data.files) await dbPut('files', f);
+    showToast(`Imported ${data.projects.length} projects, ${data.files.length} files`, 'success');
+    await loadProjects();
+  } catch (err) {
+    showToast('Import failed: invalid file', 'error');
+  }
+  e.target.value = '';
+}
+
+// ── TOAST ───────────────────────────────────────────────
+function showToast(msg, type = 'info') {
+  const icons = { success: 'fa-check-circle', error: 'fa-exclamation-circle', info: 'fa-info-circle' };
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<i class="fas ${icons[type]}"></i><span>${escHtml(msg)}</span>`;
+  document.getElementById('toast-container').appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = 'fadeOut 0.3s ease forwards';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+// ── CLOCK ───────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('live-clock').textContent =
+    now.toLocaleTimeString('id-ID', { hour12: false });
+}
+
+// ── RIPPLE EFFECT ───────────────────────────────────────
+function addRipple() {
+  document.querySelectorAll('.btn:not(.ripple-host)').forEach(btn => {
+    btn.classList.add('ripple-host');
+    btn.addEventListener('click', function(e) {
+      const r = document.createElement('span');
+      r.className = 'ripple';
+      const rect = this.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      r.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+      this.appendChild(r);
+      setTimeout(() => r.remove(), 500);
+    });
+  });
+}
+
+// ── TOPBAR SCROLL EFFECT ────────────────────────────────
+window.addEventListener('scroll', () => {
+  document.getElementById('topbar').classList.toggle('scrolled', window.scrollY > 10);
+});
+
+// ── KEYBOARD SHORTCUTS ──────────────────────────────────
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    e.preventDefault();
+    document.getElementById('search-input').focus();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
+    e.preventDefault();
+    navigate('upload', document.querySelector('[data-section=upload]'));
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
+    e.preventDefault();
+    toggleSidebar();
+  }
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+    closeMobileSidebar();
+  }
+});
+
+// ── ESC to close modals on overlay click ────────────────
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ── UTILS ───────────────────────────────────────────────
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── INIT ────────────────────────────────────────────────
+async function init() {
+  // Load preferences
+  const savedTheme = localStorage.getItem('dv_theme');
+  isDark = savedTheme !== 'light';
+  document.body.classList.toggle('light', !isDark);
+  document.getElementById('theme-icon').className = isDark ? 'fas fa-moon' : 'fas fa-sun';
+  const dt = document.getElementById('dark-toggle');
+  if (dt) dt.checked = isDark;
+
+  const savedSidebar = localStorage.getItem('dv_sidebar');
+  if (savedSidebar === '1') {
+    sidebarCollapsed = true;
+    document.getElementById('sidebar').classList.add('collapsed');
+    document.getElementById('main').classList.add('sidebar-collapsed');
+    document.getElementById('sidebar-toggle-icon').className = 'fas fa-chevron-right';
+  }
+
+  particlesEnabled = localStorage.getItem('dv_particles') !== '0';
+  const pt = document.getElementById('particle-toggle');
+  if (pt) pt.checked = particlesEnabled;
+
+  // Init DB
+  await initDB();
+  await loadProjects();
+
+  // Clock
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // Particles
+  createParticles();
+
+  // Ripple
+  addRipple();
+
+  // Hide loading screen
+  setTimeout(() => {
+    const ls = document.getElementById('loading-screen');
+    ls.style.transition = 'opacity 0.5s';
+    ls.style.opacity = '0';
+    setTimeout(() => ls.remove(), 500);
+  }, 1800);
+}
+
+// Start
+init().catch(console.error);
+</script>
+</body>
+</html>
